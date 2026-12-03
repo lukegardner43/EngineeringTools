@@ -4,7 +4,8 @@
 // File > Open. Every page must hold no more than fits (an opened calculation is split into pages, CalcPad dc5ec86), every
 // chip of the file must be on the pages with no error and CalcPad's value the file's, and every drawing the calculation
 // carries must arrive as a picture that loads and is not blank, and every line CalcPad draws itself (STEEL, PLOT,
-// SECTION, PUNCH) must draw, a steel section among them for the steel tools that classify one.
+// SECTION, PUNCH) must draw, a steel section among them for the steel tools that classify one. The disclaimer is agreed to
+// on the first tool only (the agreement is kept in the browser) and the file starts with the line recording it.
 const path = require('path'), fs = require('fs'), os = require('os');
 let chromium; try { ({ chromium } = require('playwright')); } catch (e) { console.log('Playwright is not installed: skipped'); process.exit(0); }
 const ROOT = path.join(__dirname, '..', '..'), CP = path.join(__dirname, 'calcpad.html');
@@ -26,6 +27,7 @@ const truth = (name, ok) => { n++; if (!ok) bad++; console.log(`${ok ? 'ok  ' : 
   for (const tool of tools) {
     const p = await ctx.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message));
     await p.goto('file://' + path.join(ROOT, tool)); await p.waitForTimeout(800);
+    const gate = !!(await p.$('.et-gate:visible')); if (gate) await p.click('.et-gate .et-ok');   // the disclaimer, agreed to once per browser
     if (!(await p.$('[data-cp="all"]:visible'))) { const c = await p.$('button.btn-calc:visible, #calc'); if (c) await c.click(); await p.waitForTimeout(2500); }
     // the calculation's parts as the page keeps them (lastZ on most pages, last.Z on some)
     const want = await p.evaluate(() => { const Z = typeof lastZ !== 'undefined' && lastZ ? lastZ : typeof last !== 'undefined' && last && last.Z ? last.Z : null;
@@ -35,6 +37,7 @@ const truth = (name, ok) => { n++; if (!ok) bad++; console.log(`${ok ? 'ok  ' : 
     await p.close();
     if (!f) { truth(`${tool}: downloads the whole calculation`, false); continue; }
     const doc = JSON.parse(fs.readFileSync(f, 'utf8')), src = doc.pages.join('');
+    truth(`${tool}: the disclaimer asked for once in the browser, and its agreement the file's first line`, gate === (tool === tools[0]) && /^Disclaimer accepted in this browser on \d+ \w+ \d{4} at \d\d:\d\d: the user confirmed that they are, or work under, a competent structural engineer/.test(doc.pages[0]));
     const fileVals = [...src.matchAll(/data-var-name="([^"]*)" data-var-val="([^"]*)"/g)].map(m => [m[1], +m[2]]);
     const pics = [...src.matchAll(/<img src="(data:image\/png[^"]*)"/g)].map(m => m[1]);
     const q = await ctx.newPage(); q.on('pageerror', e => errs.push(e.message));
