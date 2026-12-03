@@ -2,6 +2,8 @@
 
 Title-row and home-page photographs, from Wikimedia Commons, cropped to 2:1 and resized to 1600 × 800.
 
+The photographs are not covered by the repository's MIT licence: each keeps its own licence, listed below.
+
 | File | Shows | Source | Author | Licence |
 | --- | --- | --- | --- | --- |
 | `steel.jpg` | Steel frame under construction, St. Vincent Hospital, Billings MT (2026) | [Commons](https://commons.wikimedia.org/wiki/File:St._Vincent_Hospital_Construction,_Billings_MT,_2026.jpg) | Chevsapher | CC0 |
