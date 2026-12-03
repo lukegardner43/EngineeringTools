@@ -87,7 +87,10 @@ def rhs_case(h, b, t, cold, grade, N, My, V, Mz, Vz):
         out['uM'] = max(uNM, n)
     else:
         W = p['Wely'] if cls == 3 else weff_rhs(h, b, t, cold, fy)
-        Wy = W - rho * 2 * t * hw ** 3 / (6 * h); Wz = (1 - rhoz) * p['Welz']
+        Wy = W - rho * 2 * t * hw ** 3 / (6 * h)
+        # about z-z a Class 4 RHS takes W_eff,z: the same effective-section integration on the section turned through 90
+        # degrees, its long sides the compression flange (issue #1; before December 2026 this reference, like the engine, took W_el,z)
+        Wz = (1 - rhoz) * (weff_rhs(b, h, t, cold, fy) if cls == 4 else p['Welz'])
         out['uM'] = (abs(N) / (Aeff if N > 0 else p['A']) + abs(My) / Wy + abs(Mz) / Wz) / fy
         if cls == 4: out['Weff'] = W
     if slender:                                  # EN 1993-1-5 7.1(1) with 5.4(2) and (6.39)

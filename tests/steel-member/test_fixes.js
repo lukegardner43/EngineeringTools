@@ -95,5 +95,36 @@ const i02 = (sec.Iy + sec.Iz) / sec.A;
   const low = EC3.sectionCheck(s, fy, 0, 1000e6, 0.45 * sh.Vb);
   truthy('7.1: no interaction for eta3 <= 0.5', !low.en71 && Math.abs(low.uM - 1000e6 / (s.Wply * fy)) < 1e-12);
 }
+// ---- issue #1: a Class 4 section bent about z-z takes W_eff,z (6.2.5(2), Table 6.7, 6.2.9.3; BS EN 1993-1-5 4.4)
+{ // RHS, S355: M_c,z,Rd as SCI P363 tabulates it (the values quoted in issue #1, to three figures)
+  const { UKBP_DATA } = require('./load.js');
+  for (const [h, b, t, cold, bb] of [[500, 200, 10, false, 290], [400, 200, 8, false, 197], [200, 100, 5, false, 33.4], [150, 100, 4, true, 21.8], [300, 200, 6, true, 118], [400, 200, 10, true, 260]]) {
+    const s = EC3.rhs({ h, b, t, cold }), fy = EC3.yieldStrength('S355', t), cls = EC3.classify(s, fy, 0, true, true).cls;
+    truthy(`#1 ${s.name} ${cold ? 'cold-formed' : 'hot-finished'}: Class 4 about z-z`, cls === 4);
+    near(`#1 ${s.name} ${cold ? 'CF' : 'HF'} S355: M_c,z,Rd against SCI P363`, EC3.wzByClass(s, fy, cls) * fy / EC3.GM0 / 1e6, bb, 0.005);
+    const rot = EC3.weffBending(EC3.rhs({ h: b, b: h, t, cold }), fy).Weff;
+    near(`#1 ${s.name}: W_eff,z is W_eff,y of the section turned through 90 degrees`, EC3.weffBendingZ(s, fy).Weff, rot, 1e-12);
+    const sc = EC3.sectionCheck(s, fy, 0, 0, 0, 100e6, 0);
+    near(`#1 ${s.name}: the cross-section check under M_z alone uses W_eff,z (6.44)`, sc.uM, 100e6 / (rot * fy / EC3.GM0), 1e-9);
+  }
+  // an RHS that is Class 4 overall but not about z-z keeps W_el,z; a Class 3 one too
+  const sq = EC3.rhs({ h: 200, b: 200, t: 4 }), fyq = 355;
+  near('#1 SHS: W_eff,z = W_eff,y by symmetry', EC3.weffBendingZ(sq, fyq).Weff, EC3.weffBending(sq, fyq).Weff, 1e-12);
+  const c3 = EC3.rhs({ h: 200, b: 100, t: 8 }); near('#1 Class 3 RHS: W_el,z', EC3.wzByClass(c3, 355, 3), c3.Welz, 1e-12);
+  // UKBP in S460, flange outstands Class 4 with the tips in compression: against a strip integration of the effective section
+  for (const [nm, red] of [['356×368×109', true], ['305×305×79', true], ['356×368×133', false]]) {
+    const s = EC3.fromRow(UKBP_DATA.find(r => r[0].startsWith(nm))), fy = EC3.yieldStrength('S460', s.tf), w = EC3.weffBendingZ(s, fy);
+    const eps = Math.sqrt(235 / fy), c = (s.b - s.tw - 2 * s.r) / 2, psi = (s.tw / 2 + s.r) / (s.b / 2), ks = 0.57 - 0.21 * psi + 0.07 * psi * psi;
+    const lp = c / s.tf / (28.4 * eps * Math.sqrt(ks)), rho = lp <= 0.748 ? 1 : (lp - 0.188) / lp ** 2, hole = (1 - rho) * c;
+    truthy(`#1 ${nm} UKBP S460: ${red ? 'reduced' : 'fully effective'} about z-z`, w.reduced === red && Math.abs(w.rho - rho) < 1e-12);
+    const k = 20000, dy = s.b / k; let A = 0, Sy = 0, I0 = 0, Ig = 0;
+    for (let i = 0; i < k; i++) {
+      const y = -s.b / 2 + (i + 0.5) * dy, web = Math.abs(y) < s.tw / 2 ? s.h - 2 * s.tf : 0;
+      const da = ((y > s.b / 2 - hole ? 0 : 2 * s.tf) + web) * dy; A += da; Sy += y * da; I0 += y * y * da; Ig += y * y * (2 * s.tf + web) * dy;
+    }
+    const yc = Sy / A, Ie = I0 - A * yc * yc + (s.Iz - Ig);   // the root fillets from the gross I_z (near the axis, all effective)
+    near(`#1 ${nm} UKBP S460: W_eff,z by strips`, w.Weff, Ie / Math.max(s.b / 2 - hole - yc, s.b / 2 + yc), 2e-3);
+  }
+}
 console.log(`${n - fails}/${n} review-fix tests passed`);
 process.exit(fails ? 1 : 0);

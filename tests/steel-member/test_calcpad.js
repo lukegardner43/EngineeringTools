@@ -66,6 +66,10 @@ member('PFC biaxial, Annex A', { sec: U('300×90×41 PFC'), grade: 'S355', L: 40
 member('RHS biaxial', { sec: EC3.rhs({ h: 200, b: 100, t: 6.3 }), grade: 'S355', L: 5000, N: 300e3, MyB: 30e6, MyT: 30e6, MzB: 15e6, MzT: 15e6, Lcr: { y: 5000, z: 5000, LT: 5000 } });
 member('RHS biaxial, Annex A', { sec: EC3.rhs({ h: 250, b: 150, t: 8 }), grade: 'S355', L: 5000, N: 400e3, MyB: 10e6, MyT: 50e6, MzB: 0, MzT: 12e6, ky: 1, kz: 1, nLT: 1, annex: 'A' });
 member('SHS cold-formed, slender: Class 4', { sec: EC3.rhs({ h: 200, b: 200, t: 5, cold: true }), grade: 'S355', L: 3000, N: 600e3, MyB: 0, MyT: 20e6, MzB: 0, MzT: 0, ky: 1, kz: 1, nLT: 1 });
+// Class 4 bent about z-z (issue #1): W_eff,z on the sheet, in the cross-section check and in M_z,Rk
+member('RHS Class 4 about z-z', { sec: EC3.rhs({ h: 500, b: 200, t: 10 }), grade: 'S355', L: 4000, N: 200e3, MyB: 50e6, MyT: 50e6, MzB: 120e6, MzT: 120e6, ky: 1, kz: 1, nLT: 1 });
+member('RHS Class 4 about z-z, Annex A', { sec: EC3.rhs({ h: 400, b: 200, t: 8, cold: true }), grade: 'S355', L: 4000, N: 150e3, MyB: 20e6, MyT: 40e6, MzB: 0, MzT: 60e6, ky: 1, kz: 1, nLT: 1, annex: 'A' });
+member('UKBP S460, Class 4 flanges about z-z', { sec: EC3.fromRow(UKBP_DATA.find(r => r[0].startsWith('356×368×109'))), grade: 'S460', L: 4000, N: 1500e3, MyB: 60e6, MyT: 60e6, MzB: 80e6, MzT: 80e6, ky: 1, kz: 1, nLT: 1 });
 member('CHS biaxial', { sec: EC3.chs({ d: 168.3, t: 6.3 }), grade: 'S355', L: 4000, N: 200e3, MyB: 10e6, MyT: 10e6, MzB: 10e6, MzT: 10e6, Lcr: { y: 4000, z: 4000, LT: 4000 } });
 member('CHS, high shear, Annex A', { sec: EC3.chs({ d: 114.3, t: 3.6 }), grade: 'S355', L: 400, N: 50e3, MyB: -15e6, MyT: 15e6, MzB: 0, MzT: 0, ky: 1, kz: 1, nLT: 1, annex: 'A' });
 member('plate girder: web buckles in shear, EN 1993-1-5 7.1', { sec: EC3.customI({ name: 'PG 1200x300x8x20', h: 1200, b: 300, tw: 8, tf: 20 }), grade: 'S355', L: 3000, N: 0, MyB: -1500e6, MyT: 1500e6, MzB: 0, MzT: 0, ky: 1, kz: 1, nLT: 1 });

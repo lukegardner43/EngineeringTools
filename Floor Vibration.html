@@ -1153,10 +1153,29 @@ const EC3 = (() => {
   }
   // Section modulus for bending resistance by class (6.2.5(2))
   function wyByClass(s, fy, cls, sgn = 1) { return cls <= 2 ? s.Wply : cls === 3 ? s.Wely : weffBending(s, fy, sgn).Weff; }
-  // about z-z: W_pl,z, W_el,z; a Class 4 EHS its reduced modulus (other Class 4 sections: W_el,z, their webs not in the way)
+  // Effective modulus about z-z, under minor-axis bending alone (6.2.2.5(2); BS EN 1993-1-5 4.4).
+  // An RHS: the major-axis routine on the section turned through 90 degrees, its long sides the compression flange (ψ = 1)
+  // and its short sides webs in bending (SCI P363 gives these values). An I or H section: each flange's outstand on the
+  // compression side, its free edge the most compressed, ψ = (t_w/2 + r)/(b/2) from the gross section (4.4(3)),
+  // k_σ = 0.57 − 0.21ψ + 0.07ψ² (Table 4.2), ρ = (λ_p − 0.188)/λ_p² for λ_p > 0.748 (4.4(2)), the ineffective (1 − ρ)c at
+  // the tips; the modulus to the farther extreme fibre of the effective section. Other shapes: W_el,z. (Before December 2026, issue #1,
+  // every Class 4 section but an EHS took W_el,z.)
+  function weffBendingZ(s, fy) {
+    if (s.shape === 'RHS') return { ...weffBending(rhs({ h: s.b, b: s.h, t: s.t, cold: s.cold }), fy), Wel: s.Welz };
+    if (s.shape === 'I') {
+      const eps = Math.sqrt(235 / fy), c = (s.b - s.tw - 2 * s.r) / 2, psi = (s.tw / 2 + s.r) / (s.b / 2), ks = kSigmaTipComp(psi);
+      const lp = c / s.tf / (28.4 * eps * Math.sqrt(ks)), rho = lp <= 0.748 ? 1 : Math.min(1, (lp - 0.188) / (lp * lp));
+      if (rho >= 1) return { Weff: s.Welz, Ieff: s.Iz, rho, lp, ks, psi, c, hole: 0, shift: 0, reduced: false, Wel: s.Welz };
+      const hole = (1 - rho) * c, r = withHoles({ A: s.A, Iy: s.Iz, h: s.b }, [{ A: 2 * hole * s.tf, z: s.b / 2 - hole / 2, I: 2 * s.tf * hole ** 3 / 12 }]);
+      return { ...r, Weff: r.Ieff / Math.max(s.b / 2 - hole - r.shift, s.b / 2 + r.shift), rho, lp, ks, psi, c, hole, reduced: true, Wel: s.Welz };
+    }
+    return { Weff: s.Welz, Ieff: s.Iz, rho: 1, reduced: false, Wel: s.Welz };
+  }
+  // about z-z: W_pl,z, W_el,z, or for Class 4 W_eff,z (Table 6.7); a Class 4 EHS its reduced modulus
   function wzByClass(s, fy, cls) {
     if (cls <= 2) return s.Wplz;
     if (s.shape === 'EHS' && cls === 4) { const k = classify(s, fy, 0, true, true), p = s.comb ? k.ehs.pc : k.ehs.pz; return p.cls === 4 ? s.Welz * p.x : s.Welz; }
+    if (cls === 4) return weffBendingZ(s, fy).Weff;
     return s.Welz;
   }
 
@@ -1373,7 +1392,7 @@ const EC3 = (() => {
     } else {
       const W0 = cl.cls === 4 ? weffBending(s, fy).Weff : s.Wely;
       const Wy = s.shape === 'CHS' ? (1 - rho) * W0 : W0 - rho * s.nw * s.tw * hw ** 3 / (6 * s.h);
-      const Wz = (1 - Math.max(rhoZ, s.shape === 'CHS' ? rho : 0)) * s.Welz;
+      const Wz = (1 - Math.max(rhoZ, s.shape === 'CHS' ? rho : 0)) * (cl.cls === 4 ? weffBendingZ(s, fy).Weff : s.Welz);   // (6.44): W_eff,z for Class 4
       const Aeff = N > 0 ? comp.Aeff : s.A;
       const sig = s.shape === 'CHS' ? Math.abs(N) / Aeff + Math.hypot(My, Mz) / Wy
         : Math.abs(N) / Aeff + Math.abs(My) / Wy + Math.abs(Mz) / Wz;              // 6.2.9.2 / 6.2.9.3, eN = 0
@@ -1802,7 +1821,7 @@ const EC3 = (() => {
   function cm0Linear(psi, N, Ncr) { return 0.79 + 0.21 * psi + 0.36 * (psi - 0.33) * N / Ncr; }
   function cm0Transverse(EI, L, delta, Mmax, N, Ncr) { return Mmax > 0 ? 1 + (Math.PI ** 2 * EI * Math.abs(delta) / (L * L * Math.abs(Mmax)) - 1) * N / Ncr : 1; }
 
-  return { E, G, GM0, GM1, ETA, GRADES, ALPHA, yieldStrength, fromRow, fromRowPFC, fromHist, customI, tee, teeDesignation, teeAbove, teeDepthOf, filletPart, asb, fromRowASB, asbAbove, asbDepthOf, asbWagner, rhs, chs, ehs, ehsCombined, hollowRadii, isHollow, spandrel, classify, webBearing, internalLimits, kSigmaInternal, rhoInternal, rhoOutstand, aeffCompression, weffBending, weffTee, wyByClass, wzByClass, ncrFE, shear, shearZ, chsMN, teePlasticM, kSigmaTipComp, kSigmaTipTens,
+  return { E, G, GM0, GM1, ETA, GRADES, ALPHA, yieldStrength, fromRow, fromRowPFC, fromHist, customI, tee, teeDesignation, teeAbove, teeDepthOf, filletPart, asb, fromRowASB, asbAbove, asbDepthOf, asbWagner, rhs, chs, ehs, ehsCombined, hollowRadii, isHollow, spandrel, classify, webBearing, internalLimits, kSigmaInternal, rhoInternal, rhoOutstand, aeffCompression, weffBending, weffBendingZ, weffTee, wyByClass, wzByClass, ncrFE, shear, shearZ, chsMN, teePlasticM, kSigmaTipComp, kSigmaTipTens,
     sectionCheck, sectionCheckASB, asbPlasticM, classifyASB, fbCurves, chiFlex, ltbParams, chiLT, ltbModel, mcrFE, mcrUniform, cmFactor, annexB, annexA, cm0Linear, cm0Transverse, symEigenvalues };
 })();
 if (typeof module !== 'undefined') module.exports = { EC3 };
