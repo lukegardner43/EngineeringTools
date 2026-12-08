@@ -122,6 +122,19 @@ const block = (h, id) => h.match(new RegExp(`<script id="${id}">([\\s\\S]*?)</sc
     truth('PFC 430×100×64: designed', !$('results').querySelector('.err') && /PASS|FAIL/.test($('results').textContent));
     $('printBtn').click(); truth('PFC 430×100×64: the A4 sheet cites the Corus tables', /Corus Construction &? ?Industrial|Corus Construction/.test($('report').textContent) && /British Steel no longer lists/.test($('report').textContent));
     truth('no script errors (UKBP, PFC)', w.errs.length === 0); }
+  // the small cold-formed SHS and RHS of the Hybox range (25×25 up) and the thin walls, cold-formed only
+  { const w = page(MEM), d = w.document, $ = id => d.getElementById(id), sel = (id, v) => { $(id).value = v; $(id).onchange(); };
+    const set = (id, v) => { $(id).value = v; $(id).dispatchEvent(new w.Event('input', { bubbles: true })); };
+    const names = () => [...$('section').options].map(o => o.value), dims = x => x.split('×').map(Number);
+    sel('series', 'SHS-C'); const c = names();
+    truth('SHS cold-formed: 25×25×2, 2.5 and 3 first, 30×30 and the 40×40 thin walls listed, in size order', c.slice(0, 3).join() === '25×25×2,25×25×2.5,25×25×3' && ['30×30×3', '40×40×2', '40×40×3.5', '100×100×6'].every(x => c.includes(x)) && c.every((x, i) => !i || dims(c[i - 1])[0] < dims(x)[0] || (dims(c[i - 1])[0] === dims(x)[0] && dims(c[i - 1])[2] < dims(x)[2])));
+    sel('series', 'SHS-H'); truth('SHS hot-finished: still from 40×40 (no Hybox sizes)', names()[0].startsWith('40×40') && !names().some(x => x.startsWith('25×25') || dims(x)[2] < 3.2));
+    sel('series', 'RHS-C'); truth('RHS cold-formed: 50×25×2 first, 50×30×2 listed', names()[0] === '50×25×2' && names().includes('50×30×2'));
+    sel('series', 'SHS-C'); $('section').value = '25×25×3'; $('section').onchange();
+    set('bL', '1.5'); set('bN', '20'); set('bMyB', '0'); set('bMyT', '0.3'); set('bMzB', '0'); set('bMzT', '0');
+    await calc(w); const r = $('results').textContent;
+    truth('25×25×3 cold-formed SHS: designed, no error', !$('results').querySelector('.err') && /PASS|FAIL/.test(r) && /25×25×3/.test(r + $('secInfo').textContent));
+    truth('no script errors (small SHS)', w.errs.length === 0); }
   // angles, single and back to back, in axial force
   { const w = page(MEM), d = w.document, $ = id => d.getElementById(id), sel = (id, v) => { $(id).value = v; $(id).onchange ? $(id).onchange() : $(id).dispatchEvent(new w.Event('change', { bubbles: true })); };
     const set = (id, v) => { $(id).value = v; $(id).dispatchEvent(new w.Event('input', { bubbles: true })); $(id).dispatchEvent(new w.Event('change', { bubbles: true })); };

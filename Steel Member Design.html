@@ -6110,12 +6110,22 @@ const HOLLOW = {
   CHS: [42.4, 48.3, 60.3, 76.1, 88.9, 114.3, 139.7, 168.3, 193.7, 219.1, 244.5, 273, 323.9, 355.6, 406.4, 457, 508],
   T: [3.2, 3.6, 4, 5, 6.3, 8, 10, 12.5, 14.2, 16, 20],
 };
+// Cold-formed sizes and walls the rule above does not reach, from Tata Steel's Hybox 355 datasheet: the small SHS and RHS
+// (from 25×25) and the thin walls (2.0 to 3.5 mm, and 6.0), each size with its tabulated thicknesses (December 2026)
+const HYBOX_THIN = [[25, 25, [2, 2.5, 3]], [30, 30, [2, 2.5, 3]], [40, 40, [2, 2.5, 3, 3.5]], [50, 50, [2.5, 3, 3.5]],
+  [60, 60, [3, 3.5, 6]], [70, 70, [3, 3.5, 6]], [80, 80, [3, 3.5, 6]], [90, 90, [3, 3.5, 6]], [100, 100, [3, 3.5, 6]],
+  [50, 25, [2, 2.5, 3]], [50, 30, [2, 2.5, 3, 3.5]], [60, 40, [2.5, 3, 3.5]], [80, 40, [3, 3.5]], [100, 50, [3, 3.5, 6]]];
 function hollowList(ser) {
   const [kind, hc] = ser.split('-'), cold = hc === 'C', out = [];
   const tOK = (min, t) => min / t >= 6.25 && min / t <= (kind === 'CHS' ? 100 : 50) && (!cold || t <= 16);
   if (kind === 'EHS') return EHS_DATA.map(r => `${r[0]}×${r[1]}×${r[2]}`);   // the Celsius 355 EHS range
   if (kind === 'CHS') HOLLOW.CHS.forEach(d => HOLLOW.T.forEach(t => { if (tOK(d, t)) out.push(`${d}×${t}`); }));
   else HOLLOW[kind].forEach(([h, b]) => HOLLOW.T.forEach(t => { if (tOK(Math.min(h, b), t)) out.push(`${h}×${b}×${t}`); }));
+  if (cold && kind !== 'CHS') {   // the Hybox small sizes and thin walls, in size order
+    HYBOX_THIN.filter(([h, b]) => (kind === 'SHS') === (h === b)).forEach(([h, b, ts]) => ts.forEach(t => { const k = `${h}×${b}×${t}`; if (!out.includes(k)) out.push(k); }));
+    const key = s => s.split('×').map(Number);
+    out.sort((p, q) => { const a = key(p), c = key(q); return a[0] - c[0] || a[1] - c[1] || a[2] - c[2]; });
+  }
   return out;
 }
 // historic British sections (sections/historic.js), offered after the current ones
